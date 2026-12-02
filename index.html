@@ -51,6 +51,13 @@
       <button id="annOff" class="small red">Elaan hatayein</button>
       <div id="annStatus" class="meta"></div>
     </div>
+        <div class="card">
+      <h2>Naya version</h2>
+      <input id="verLatest" placeholder="Naya version (jaise 1.0.5)">
+      <input id="verMsg" placeholder="Paigham (jaise Naya version Play Store par hai)">
+      <button id="verSave" class="small">Save</button>
+      <div id="verStatus" class="meta"></div>
+    </div>
    <div class="card">
       <h2>Dukaandar</h2>
       <div id="stats" class="meta">Load ho raha hai...</div>
@@ -74,6 +81,13 @@ import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc, getDocs, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  $("verSave").onclick = async () => {
+  try {
+    await setDoc(doc(db, "config", "version"),
+      { latest: $("verLatest").value.trim(), message: $("verMsg").value.trim(), updated: serverTimestamp() });
+    $("verStatus").textContent = "Save ho gaya.";
+  } catch (e) { $("verStatus").textContent = "Save nahi hua (" + e.code + ")"; }
+};
 
 const firebaseConfig = {
   apiKey: "AIzaSyD1lB49TrdyJXc6Id5nero8zd06xsZdSZw",
@@ -185,6 +199,8 @@ function render() {
       '<div class="meta">' + esc(i.shop) + ' | ' + esc(i.email) + ' | v' + esc(i.version) + ' | ' + esc(when) + '</div>' +
       '<div class="msg">' + esc(i.message) + '</div>' +
       '<button class="small" data-read="' + i.id + '">' + (i.read ? "Na-padha karein" : "Padha hua") + '</button>' +
+            '<textarea data-rt="' + i.id + '" rows="2" placeholder="Jawab likhein">' + esc(i.reply || "") + '</textarea>' +
+      '<button class="small" data-reply="' + i.id + '">Jawab bhejein</button>' +
       '<button class="small gray" data-del="' + i.id + '">Delete</button>' +
       '</div>';
   }).join("");
@@ -195,6 +211,11 @@ $("list").onclick = async e => {
   if (r) {
     const it = items.find(x => x.id === r);
     await updateDoc(doc(db, "feedback", r), { read: !it.read });
+  }
+    const rp = e.target.dataset.reply;
+  if (rp) {
+    const box = document.querySelector('textarea[data-rt="' + rp + '"]');
+    await updateDoc(doc(db, "feedback", rp), { reply: box.value.trim(), read: true });
   }
   if (d && confirm("Yeh paigham delete karein?")) {
     await deleteDoc(doc(db, "feedback", d));
