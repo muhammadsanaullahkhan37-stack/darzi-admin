@@ -51,7 +51,10 @@
       <button id="annOff" class="small red">Elaan hatayein</button>
       <div id="annStatus" class="meta"></div>
     </div>
-
+   <div class="card">
+      <h2>Dukaandar</h2>
+      <div id="stats" class="meta">Load ho raha hai...</div>
+    </div>
     <h2 style="margin-top:20px">Feedback</h2>
     <select id="filter">
       <option value="all">Sab</option>
@@ -69,7 +72,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc, serverTimestamp }
+import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc, getDocs, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -105,9 +108,26 @@ async function loadAnn() {
     const s = await getDoc(doc(db, "config", "announcement"));
     const d = s.exists() ? s.data() : null;
     $("annText").value = d && d.text ? d.text : "";
-    $("annStatus").textContent = d && d.active ? "Abhi elaan lagा hua hai." : "Abhi koi elaan nahi lagा.";
+    $("annStatus").textContent = d && d.active ? "Abhi elaan laga hua hai." : "Abhi koi elaan nahi laga.";
   } catch (e) {
     $("annStatus").textContent = "Elaan nahi khul saka (" + e.code + ")";
+  }
+}
+  async function loadStats() {
+  try {
+    const snap = await getDocs(collection(db, "stats"));
+    const now = Date.now();
+    let total = 0, week = 0, day = 0;
+    snap.forEach(d => {
+      total++;
+      const t = d.data().lastOpen;
+      const ms = t && t.toDate ? t.toDate().getTime() : 0;
+      if (now - ms < 7 * 86400000) week++;
+      if (now - ms < 86400000) day++;
+    });
+    $("stats").textContent = "Kul dukaandar: " + total + " | 7 din mein active: " + week + " | aaj active: " + day;
+  } catch (e) {
+    $("stats").textContent = "Ginti nahi khul saki (" + e.code + ")";
   }
 }
 
@@ -136,6 +156,7 @@ onAuthStateChanged(auth, user => {
   $("app").classList.remove("hide");
   $("who").textContent = user.email;
   loadAnn();
+  loadStats();
   const q = query(collection(db, "feedback"), orderBy("created", "desc"), limit(200));
   unsub = onSnapshot(q, snap => {
     items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
