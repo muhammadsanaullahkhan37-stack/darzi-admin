@@ -104,6 +104,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const $ = id => document.getElementById(id);
+$("logoutBtn").onclick = () => signOut(auth);
+$("showPass").onchange = e => { $("pass").type = e.target.checked ? "text" : "password"; };
 let items = [];
 let unsub = null;
 
@@ -115,8 +117,6 @@ $("loginBtn").onclick = async () => {
     $("loginErr").textContent = "Login nahi hua: " + e.code;
   }
 };
-$("logoutBtn").onclick = () => signOut(auth);
-$("showPass").onchange = e => { $("pass").type = e.target.checked ? "text" : "password"; };
 $("filter").onchange = render;
 
 async function loadAnn() {
