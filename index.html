@@ -33,6 +33,7 @@
   <div id="loginBox" class="card">
     <input id="email" type="email" placeholder="Email" autocomplete="username">
     <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+    <label class="meta"><input id="showPass" type="checkbox" style="width:auto;margin-right:8px">Password dikhayein</label>
     <button id="loginBtn">Login</button>
     <div id="loginErr" class="err"></div>
   </div>
@@ -115,6 +116,7 @@ $("loginBtn").onclick = async () => {
   }
 };
 $("logoutBtn").onclick = () => signOut(auth);
+$("showPass").onchange = e => { $("pass").type = e.target.checked ? "text" : "password"; };
 $("filter").onchange = render;
 
 async function loadAnn() {
