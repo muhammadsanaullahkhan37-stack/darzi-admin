@@ -18,6 +18,7 @@
   .card.unread{border-left:6px solid #C9A24D}
   .meta{font-size:13px;color:#666;margin-top:4px}
   .msg{white-space:pre-wrap;margin-top:8px}
+  .reply{background:#EAF5F1;border-radius:10px;padding:8px;margin-top:8px;font-size:14px}
   .tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;color:#fff}
   .masla{background:#C0392B}.mashwara{background:#2E86C1}.tareef{background:#27AE60}
   .err{color:#C0392B;margin-top:10px}
@@ -41,6 +42,11 @@
     <div class="bar">
       <div id="who" class="meta"></div>
       <button id="logoutBtn" class="small gray">Logout</button>
+    </div>
+
+    <div class="card">
+      <h2>Dukaandar</h2>
+      <div id="stats" class="meta">Load ho raha hai...</div>
     </div>
 
     <div class="card">
@@ -69,7 +75,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc, serverTimestamp }
+import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDoc, getDocs, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -130,6 +136,24 @@ async function saveAnn(active) {
 $("annOn").onclick = () => saveAnn(true);
 $("annOff").onclick = () => saveAnn(false);
 
+async function loadStats() {
+  try {
+    const snap = await getDocs(collection(db, "stats"));
+    const now = Date.now();
+    let total = 0, week = 0, day = 0;
+    snap.forEach(d => {
+      total++;
+      const t = d.data().lastOpen;
+      const ms = t && t.toDate ? t.toDate().getTime() : 0;
+      if (now - ms < 7 * 86400000) week++;
+      if (now - ms < 86400000) day++;
+    });
+    $("stats").textContent = "Kul dukaandar: " + total + " | 7 din mein active: " + week + " | aaj active: " + day;
+  } catch (e) {
+    $("stats").textContent = "Ginti nahi khul saki (" + e.code + ")";
+  }
+}
+
 onAuthStateChanged(auth, user => {
   if (unsub) { unsub(); unsub = null; }
   if (!user) {
@@ -141,6 +165,7 @@ onAuthStateChanged(auth, user => {
   $("app").classList.remove("hide");
   $("who").textContent = user.email;
   loadAnn();
+  loadStats();
   const q = query(collection(db, "feedback"), orderBy("created", "desc"), limit(200));
   unsub = onSnapshot(q, snap => {
     items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -157,6 +182,10 @@ function esc(s) {
 }
 
 function render() {
+  // keep typed replies when the list refreshes
+  const typed = {};
+  document.querySelectorAll("textarea[data-rt]").forEach(t => { typed[t.dataset.rt] = t.value; });
+
   const f = $("filter").value;
   const shown = items.filter(i =>
     f === "all" ? true : f === "unread" ? !i.read : i.type === f);
@@ -164,10 +193,14 @@ function render() {
   $("list").innerHTML = shown.map(i => {
     const when = i.created && i.created.toDate ? i.created.toDate().toLocaleString() : "";
     const cls = ["masla", "mashwara", "tareef"].includes(i.type) ? i.type : "mashwara";
+    const draft = typed[i.id] !== undefined ? typed[i.id] : (i.reply || "");
     return '<div class="card ' + (i.read ? "" : "unread") + '">' +
       '<span class="tag ' + cls + '">' + esc(i.type) + '</span>' +
       '<div class="meta">' + esc(i.shop) + ' | ' + esc(i.email) + ' | v' + esc(i.version) + ' | ' + esc(when) + '</div>' +
       '<div class="msg">' + esc(i.message) + '</div>' +
+      (i.reply ? '<div class="reply"><b>Aap ka jawab:</b> ' + esc(i.reply) + '</div>' : '') +
+      '<textarea data-rt="' + i.id + '" rows="2" placeholder="Jawab likhein">' + esc(draft) + '</textarea>' +
+      '<button class="small" data-reply="' + i.id + '">Jawab save karein</button>' +
       '<button class="small" data-read="' + i.id + '">' + (i.read ? "Na-padha karein" : "Padha hua") + '</button>' +
       '<button class="small gray" data-del="' + i.id + '">Delete</button>' +
       '</div>';
@@ -175,13 +208,21 @@ function render() {
 }
 
 $("list").onclick = async e => {
-  const r = e.target.dataset.read, d = e.target.dataset.del;
-  if (r) {
-    const it = items.find(x => x.id === r);
-    await updateDoc(doc(db, "feedback", r), { read: !it.read });
-  }
-  if (d && confirm("Yeh paigham delete karein?")) {
-    await deleteDoc(doc(db, "feedback", d));
+  const r = e.target.dataset.read, d = e.target.dataset.del, rp = e.target.dataset.reply;
+  try {
+    if (r) {
+      const it = items.find(x => x.id === r);
+      await updateDoc(doc(db, "feedback", r), { read: !it.read });
+    }
+    if (rp) {
+      const box = document.querySelector('textarea[data-rt="' + rp + '"]');
+      await updateDoc(doc(db, "feedback", rp), { reply: box.value.trim(), read: true });
+    }
+    if (d && confirm("Yeh paigham delete karein?")) {
+      await deleteDoc(doc(db, "feedback", d));
+    }
+  } catch (err) {
+    alert("Nahi ho saka: " + err.code);
   }
 };
 </script>
